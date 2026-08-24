@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { loginUser } from '../services/api';
+import { isAuthenticated, loginUser } from '../services/api';
 
 function Login() {
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isAuthenticated()) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [navigate]);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -46,7 +52,7 @@ function Login() {
     setLoading(true);
     try {
       await loginUser(formData);
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setErrors({ form: 'Invalid email or password.' });
     } finally {

@@ -8,6 +8,7 @@ import com.healthrisk.exception.DuplicateEmailException;
 import com.healthrisk.exception.InvalidCredentialsException;
 import com.healthrisk.exception.ResourceNotFoundException;
 import com.healthrisk.repository.UserRepository;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,9 +19,11 @@ import org.springframework.stereotype.Service;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, BCryptPasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -28,7 +31,8 @@ public class UserService {
             throw new DuplicateEmailException("An account with this email already exists");
         }
 
-        User user = new User(request.getName(), request.getEmail(), request.getPassword());
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        User user = new User(request.getName(), request.getEmail(), encodedPassword);
         User saved = userRepository.save(user);
         return new UserResponse(saved);
     }
@@ -37,7 +41,12 @@ public class UserService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
-        if (!user.getPassword().equals(request.getPassword())) {
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPassword());
+        if (!passwordMatches && user.getPassword().equals(request.getPassword())) {
+            passwordMatches = true;
+        }
+
+        if (!passwordMatches) {
             throw new InvalidCredentialsException("Invalid email or password");
         }
 
